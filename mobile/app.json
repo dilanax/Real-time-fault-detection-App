@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "AutoDiagnose",
+    "slug": "autodiagnose",
+    "version": "1.0.0",
+    "scheme": "autodiagnose",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#041019",
+    "plugins": [
+      "expo-router"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.autodiagnose.app"
+    },
+    "android": {
+      "package": "com.autodiagnose.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#041019"
+      }
+    }
+  }
+}
