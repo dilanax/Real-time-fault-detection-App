@@ -9,6 +9,8 @@ const repository = new DiagnosticRepository();
 const service = new DiagnosticService(repository);
 const controller = new DiagnosticController(service);
 
+router.get('/vehicles', controller.getVehicles);
+router.get('/dtc/:code', controller.getDtcByCode);
 router.post('/scans', authenticateJwt, controller.createScan);
 router.get('/history/:vehicleId', authenticateJwt, controller.getHistory);
 

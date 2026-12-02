@@ -24,4 +24,12 @@ export class DiagnosticService {
   async getVehicleHistory(vehicleId: string) {
     return this.repository.getHistoryByVehicle(vehicleId);
   }
+
+  async getVehicleCatalog() {
+    return this.repository.getVehicleCatalog();
+  }
+
+  async getDtcDetails(code: string) {
+    return this.repository.getDtcDetails(code);
+  }
 }

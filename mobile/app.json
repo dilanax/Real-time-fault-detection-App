@@ -8,7 +8,8 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#041019",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-asset"
     ],
     "ios": {
       "supportsTablet": false,
@@ -16,8 +17,23 @@
     },
     "android": {
       "package": "com.autodiagnose.app",
+      "permissions": [
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#041019"
+      }
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "c2621a7e-83fa-45d1-9b47-5ac7b599e2d0"
       }
     }
   }

@@ -54,4 +54,19 @@ export class DiagnosticRepository {
     );
     return result.rows;
   }
+
+  async getVehicleCatalog() {
+    const result = await pool.query(
+      'SELECT id, brand, model FROM vehicle_catalog ORDER BY brand, model'
+    );
+    return result.rows;
+  }
+
+  async getDtcDetails(code: string) {
+    const result = await pool.query(
+      'SELECT code, sensor, description, possible_causes, recommended_actions FROM dtc_knowledge_base WHERE code = $1',
+      [code.toUpperCase()]
+    );
+    return result.rows[0] || null;
+  }
 }

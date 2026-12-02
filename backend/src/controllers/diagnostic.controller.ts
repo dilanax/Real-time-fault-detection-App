@@ -27,4 +27,27 @@ export class DiagnosticController {
       res.status(500).json({ message: 'Failed to fetch diagnostic history' });
     }
   };
+
+  getVehicles = async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const vehicles = await this.service.getVehicleCatalog();
+      res.json(vehicles);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch vehicle catalog from Neon' });
+    }
+  };
+
+  getDtcByCode = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { code } = req.params;
+      const dtc = await this.service.getDtcDetails(code);
+      if (!dtc) {
+        res.status(404).json({ message: `DTC ${code} not found` });
+        return;
+      }
+      res.json(dtc);
+    } catch (error) {
+      res.status(500).json({ message: 'Failed to fetch DTC details from Neon' });
+    }
+  };
 }
