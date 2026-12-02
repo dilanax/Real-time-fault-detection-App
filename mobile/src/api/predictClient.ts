@@ -10,7 +10,7 @@ export interface PredictRequest {
 }
 
 export interface PredictResponse {
-  status: 'normal' | 'fault';
+  status: 'normal' | 'fault' | 'unknown';
   confidence: number;
   model_version: string;
   fault: {
@@ -37,7 +37,7 @@ export async function predictFault(payload: PredictRequest): Promise<PredictResp
   } catch {
     const firstCode = payload.obd_dtcs[0];
     if (!firstCode) {
-      return { status: 'normal', confidence: 0.85, model_version: 'offline-fallback', fault: null };
+      return { status: 'unknown', confidence: 0, model_version: 'offline-unavailable', fault: null };
     }
 
     const match = dtcDatabase.find((item) => item.code === firstCode);

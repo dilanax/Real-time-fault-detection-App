@@ -5,6 +5,10 @@
 
 # Dependencies
 node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -27,6 +31,7 @@ android/
 *.tsbuildinfo
 build/
 coverage/
+ml-service/models/
 
 # OS & IDE
 .DS_Store
