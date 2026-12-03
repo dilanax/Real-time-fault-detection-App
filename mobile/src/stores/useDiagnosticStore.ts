@@ -20,57 +20,26 @@ interface DiagnosticStore {
   clearDtcWithConfirmation: (code: string) => void;
 }
 
-const DEMO_SENSORS: SensorReading[] = [
-  { id: 'rpm', name: 'Engine RPM', shortName: 'RPM', value: 2840, unit: 'rpm', status: 'normal', history: [850, 1400, 2100, 2600, 2840] },
-  { id: 'coolant', name: 'Coolant Temp', shortName: 'Coolant', value: 92, unit: '°C', status: 'normal', history: [84, 87, 89, 91, 92] },
-  { id: 'maf', name: 'Mass Air Flow', shortName: 'MAF', value: 4.62, unit: 'g/s', status: 'warning', history: [5.1, 4.9, 4.7, 4.65, 4.62] },
-  { id: 'fuel_trim', name: 'Fuel Trim', shortName: 'Fuel Trim', value: -3.1, unit: '%', status: 'normal', history: [-1.2, -2.0, -2.8, -3.0, -3.1] },
-];
-
-const DEMO_DTCS: DiagnosticTroubleCode[] = [
-  {
-    code: 'P0101',
-    title: 'Mass Air Flow (MAF) Sensor Circuit Range/Performance',
-    severity: 'critical',
-    affectedSystem: 'Air Intake & Fuel Metering',
-    detectedAt: '2026-12-01 15:10',
-    isCombinedFault: true,
-    driverMeaning:
-      'The MAF sensor is not sending the expected airflow signal to the ECU. It can affect the air-fuel mixture and engine performance.',
-    symptoms: [
-      'Reduced engine power',
-      'Rough or unstable idle',
-      'Higher fuel consumption',
-      'Check Engine light (MIL) ON',
-    ],
-    possibleCauses: [
-      { label: 'Dirty or contaminated MAF sensor', confirmed: true },
-      { label: 'Air intake leak (cracked hose)', confirmed: false },
-      { label: 'Faulty MAF sensor', confirmed: false },
-      { label: 'Wiring or connector issue', confirmed: false },
-    ],
-    recommendedActions: [
-      'Inspect and clean the MAF sensor (use MAF cleaner only).',
-      'Check the air intake hose for cracks or vacuum leaks.',
-      'Inspect the MAF wiring harness and connector pins.',
-      'If the issue persists, seek professional inspection before replacing the sensor.',
-    ],
-  },
+const INITIAL_SENSORS: SensorReading[] = [
+  { id: 'rpm', name: 'Engine RPM', shortName: 'RPM', value: null, unit: 'rpm', status: 'unavailable', history: [] },
+  { id: 'coolant', name: 'Coolant Temp', shortName: 'Coolant', value: null, unit: '°C', status: 'unavailable', history: [] },
+  { id: 'maf', name: 'Mass Air Flow', shortName: 'MAF', value: null, unit: 'g/s', status: 'unavailable', history: [] },
+  { id: 'fuel_trim', name: 'Fuel Trim', shortName: 'Fuel Trim', value: null, unit: '%', status: 'unavailable', history: [] },
 ];
 
 export const useDiagnosticStore = create<DiagnosticStore>((set) => ({
-  isDemoMode: true,
+  isDemoMode: false,
   connectionMode: 'bluetooth',
-  connectionState: 'connected',
+  connectionState: 'disconnected',
   vehicle: {
-    vin: 'JTDBR32E020123456',
-    make: 'Toyota',
-    model: 'Corolla',
-    year: 2022,
+    vin: 'Not Connected',
+    make: 'Select',
+    model: 'Vehicle',
+    year: 2024,
   },
-  healthScore: 86,
-  sensors: DEMO_SENSORS,
-  dtcs: DEMO_DTCS,
+  healthScore: 100,
+  sensors: INITIAL_SENSORS,
+  dtcs: [],
   setConnectionState: (connectionState) => set({ connectionState }),
   setConnectionMode: (connectionMode) => set({ connectionMode }),
   clearDtcWithConfirmation: (code) =>
