@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 export interface BluetoothDeviceInfo {
   id: string;
@@ -18,10 +18,32 @@ class Elm327BluetoothService {
       throw new Error('Bluetooth Classic (SPP) is only supported on Android');
     }
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    return require('react-native-bluetooth-classic').default;
+    const mod = require('react-native-bluetooth-classic');
+    return mod?.default || mod;
+  }
+
+  async requestBluetoothPermissions(): Promise<boolean> {
+    if (Platform.OS !== 'android') return false;
+    if (Platform.Version >= 31) {
+      const results = await PermissionsAndroid.requestMultiple([
+        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+        PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+      ]);
+      return (
+        results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] === PermissionsAndroid.RESULTS.GRANTED &&
+        results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] === PermissionsAndroid.RESULTS.GRANTED
+      );
+    }
+    const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
+    return granted === PermissionsAndroid.RESULTS.GRANTED;
   }
 
   async getPairedDevices(): Promise<BluetoothDeviceInfo[]> {
+    const hasPermission = await this.requestBluetoothPermissions();
+    if (!hasPermission) {
+      throw new Error('Bluetooth permission denied. Please allow Nearby Devices / Location in Settings.');
+    }
     const bt = this.getBtModule();
     const devices = await bt.getBondedDevices();
     return devices.map((d: any) => ({
