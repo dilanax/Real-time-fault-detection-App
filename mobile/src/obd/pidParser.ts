@@ -68,6 +68,30 @@ export function evaluateSensorStatus(id: SensorKey, value: number | null): Senso
 }
 
 /**
+ * Compact on-device fault-rule check used when no trained remote ML model is reachable
+ * and the ECU has not yet stored a formal DTC.
+ */
+export function detectOnDeviceSensorFaults(readings: ObdReadings): string[] {
+  const codes: string[] = [];
+  if (readings.ect !== null && readings.ect >= 112) codes.push('P0118');
+  else if (readings.ect !== null && readings.ect <= -35) codes.push('P0117');
+
+  if (readings.tps !== null && readings.tps >= 98 && readings.rpm !== null && readings.rpm < 1200) {
+    codes.push('P0123');
+  }
+  if (readings.maf !== null && readings.maf <= 0.4 && readings.rpm !== null && readings.rpm >= 1000) {
+    codes.push('P0102');
+  }
+  if (readings.map !== null && readings.map >= 235) {
+    codes.push('P0108');
+  }
+  if (readings.o2 !== null && readings.o2 >= 1.25) {
+    codes.push('P0132');
+  }
+  return codes;
+}
+
+/**
  * Strips ELM327 prompts, noise lines, and normalizes whitespace.
  */
 export function cleanElmResponse(raw: string): string {
