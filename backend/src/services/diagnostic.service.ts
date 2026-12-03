@@ -1,4 +1,4 @@
-import { DiagnosticRepository, ScanRecordInput } from '../repositories/diagnostic.repository';
+import { DiagnosticRepository, PublicScanInput, ScanRecordInput } from '../repositories/diagnostic.repository';
 
 export class DiagnosticService {
   constructor(private readonly repository: DiagnosticRepository) {}
@@ -21,12 +21,29 @@ export class DiagnosticService {
     return this.repository.saveScan({ ...input, healthScore });
   }
 
+  async recordPublicScan(input: Omit<PublicScanInput, 'healthScore'>) {
+    const healthScore = this.calculateHealthScore(input.dtcs);
+    return this.repository.savePublicScan({ ...input, healthScore });
+  }
+
+  async getRecentScans(limit?: number) {
+    return this.repository.getRecentScans(limit);
+  }
+
+  async resolveScan(scanId: string) {
+    return this.repository.resolveScan(scanId);
+  }
+
   async getVehicleHistory(vehicleId: string) {
     return this.repository.getHistoryByVehicle(vehicleId);
   }
 
   async getVehicleCatalog() {
     return this.repository.getVehicleCatalog();
+  }
+
+  async getAllDtcDetails() {
+    return this.repository.getAllDtcDetails();
   }
 
   async getDtcDetails(code: string) {

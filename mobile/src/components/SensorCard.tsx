@@ -14,7 +14,9 @@ export const SensorCard: React.FC<SensorCardProps> = ({ sensor }) => {
       ? Colors.critical
       : sensor.status === 'warning'
         ? Colors.warning
-        : Colors.healthy;
+        : sensor.status === 'unavailable'
+          ? Colors.secondaryText
+          : Colors.healthy;
 
   return (
     <GlassCard style={styles.card}>
@@ -26,15 +28,17 @@ export const SensorCard: React.FC<SensorCardProps> = ({ sensor }) => {
         {sensor.value !== null ? `${sensor.value} ` : '-- '}
         <Text style={styles.unit}>{sensor.unit}</Text>
       </Text>
+      <Text style={styles.range}>Range: {sensor.rangeLabel}</Text>
     </GlassCard>
   );
 };
 
 const styles = StyleSheet.create({
   card: { flex: 1, minWidth: '46%' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   title: { color: Colors.secondaryText, fontSize: 13, fontWeight: '600' },
   dot: { width: 8, height: 8, borderRadius: 4 },
   value: { color: Colors.primaryText, fontSize: 22, fontWeight: '700' },
   unit: { color: Colors.secondaryText, fontSize: 13, fontWeight: '400' },
+  range: { color: Colors.secondaryText, fontSize: 11, marginTop: 4 },
 });
