@@ -1,6 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import dtcDatabase from '../../assets/dtc.json';
 import {
+  checkBackendHealth,
   DtcKnowledgeItem,
   fetchAllDtcsFromDb,
   fetchPublicHistoryFromDb,
@@ -16,6 +18,11 @@ import {
   PredictResponse,
   resolveAllDtcs,
 } from '@/api/predictClient';
+import {
+  getServerConfig,
+  loadServerConfig,
+  saveServerConfig,
+} from '@/config/serverConfig';
 import { BluetoothDeviceInfo, elm327Bluetooth } from '@/obd/bluetoothService';
 import {
   evaluateSensorStatus,
@@ -35,6 +42,9 @@ import {
   VehicleCatalogEntry,
   VehicleInfo,
 } from '@/types/diagnostic';
+
+const HISTORY_STORAGE_KEY = '@autodiagnose/scan_history';
+const VEHICLE_STORAGE_KEY = '@autodiagnose/selected_vehicle';
 
 const DEFAULT_VEHICLE_CATALOG: VehicleCatalogEntry[] = [
   { brand: 'SUZUKI', model: 'Wagon R' },
@@ -131,7 +141,7 @@ function buildDtcObject(
     affectedSystem: SYSTEM_NAMES[sensorKey] || `${sensorKey} Sensor System`,
     detectedAt,
     isCombinedFault: totalCodes > 1,
-    source,
+    source: prediction.model_version === 'on-device-sensor-rules' ? 'ml-model' : source,
     driverMeaning: `ECU reported ${f.dtc} (${f.sensor}): ${f.description}. Evaluated via ${prediction.model_version}.`,
     symptoms: SENSOR_SYMPTOMS[sensorKey] || SENSOR_SYMPTOMS.UNKNOWN,
     possibleCauses: f.possible_causes.map((label, idx) => ({
@@ -140,6 +150,14 @@ function buildDtcObject(
     })),
     recommendedActions: f.recommended_actions,
   };
+}
+
+async function persistHistoryLocally(history: ScanHistoryItem[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history.slice(0, 30)));
+  } catch {
+    // Ignore storage error
+  }
 }
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -158,6 +176,9 @@ interface DiagnosticStore {
   vehicleCatalog: VehicleCatalogEntry[];
   dtcCatalog: DtcKnowledgeItem[];
   mlHealth: MlHealthResponse | null;
+  backendOnline: boolean;
+  apiUrl: string;
+  mlApiUrl: string;
   healthScore: number;
   sensors: SensorReading[];
   dtcs: DiagnosticTroubleCode[];
@@ -166,8 +187,10 @@ interface DiagnosticStore {
   lastPredictModel: string | null;
   lastError: string | null;
 
+  initializeApp: () => Promise<void>;
   loadCatalogs: () => Promise<void>;
   loadHistory: () => Promise<void>;
+  updateServerUrls: (apiUrl: string, mlApiUrl: string) => Promise<void>;
   setVehicleModel: (brand: string, model: string) => void;
   scanPairedBluetoothDevices: () => Promise<BluetoothDeviceInfo[]>;
   connectBluetoothDevice: (device: BluetoothDeviceInfo) => Promise<void>;
@@ -248,7 +271,9 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
         })),
       };
 
-      set((prev) => ({ history: [localEntry, ...prev.history].slice(0, 30) }));
+      const nextLocalHistory = [localEntry, ...state.history].slice(0, 30);
+      set({ history: nextLocalHistory });
+      void persistHistoryLocally(nextLocalHistory);
 
       try {
         const saved = await savePublicScanToDb({
@@ -264,13 +289,13 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
             isCombinedFault: d.isCombinedFault,
           })),
         });
-        set((prev) => ({
-          history: prev.history.map((item) =>
-            item.id === localEntry.id ? { ...item, id: saved.id } : item
-          ),
-        }));
+        const syncedHistory = get().history.map((item) =>
+          item.id === localEntry.id ? { ...item, id: saved.id } : item
+        );
+        set({ history: syncedHistory });
+        void persistHistoryLocally(syncedHistory);
       } catch {
-        // Keep local scan history if PostgreSQL backend is offline
+        // Standalone on-device history remains persisted in AsyncStorage
       }
     }
   };
@@ -318,6 +343,8 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
     }, 1600);
   };
 
+  const initialConfig = getServerConfig();
+
   return {
     isPolling: false,
     isScanning: false,
@@ -334,6 +361,9 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
     vehicleCatalog: DEFAULT_VEHICLE_CATALOG,
     dtcCatalog: dtcDatabase as DtcKnowledgeItem[],
     mlHealth: null,
+    backendOnline: false,
+    apiUrl: initialConfig.apiUrl,
+    mlApiUrl: initialConfig.mlApiUrl,
     healthScore: 100,
     sensors: INITIAL_SENSORS,
     dtcs: [],
@@ -342,9 +372,51 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
     lastPredictModel: null,
     lastError: null,
 
+    initializeApp: async () => {
+      const cfg = await loadServerConfig();
+      set({ apiUrl: cfg.apiUrl, mlApiUrl: cfg.mlApiUrl });
+
+      try {
+        const savedVehicle = await AsyncStorage.getItem(VEHICLE_STORAGE_KEY);
+        if (savedVehicle) {
+          const parsed = JSON.parse(savedVehicle) as { make?: string; model?: string };
+          if (parsed.make && parsed.model) {
+            set((state) => ({
+              vehicle: { ...state.vehicle, make: parsed.make!, model: parsed.model! },
+            }));
+          }
+        }
+      } catch {
+        // Keep default vehicle
+      }
+
+      try {
+        const savedHistory = await AsyncStorage.getItem(HISTORY_STORAGE_KEY);
+        if (savedHistory) {
+          const parsed = JSON.parse(savedHistory) as ScanHistoryItem[];
+          if (Array.isArray(parsed)) {
+            set({ history: parsed });
+          }
+        }
+      } catch {
+        // Keep empty history
+      }
+
+      await Promise.all([get().loadCatalogs(), get().loadHistory()]);
+    },
+
+    updateServerUrls: async (apiUrl, mlApiUrl) => {
+      const saved = await saveServerConfig({ apiUrl, mlApiUrl });
+      set({ apiUrl: saved.apiUrl, mlApiUrl: saved.mlApiUrl });
+      await Promise.all([get().loadCatalogs(), get().loadHistory()]);
+    },
+
     loadCatalogs: async () => {
-      const mlHealth = await fetchMlHealth();
-      set({ mlHealth });
+      const [mlHealth, backendOnline] = await Promise.all([
+        fetchMlHealth(),
+        checkBackendHealth(),
+      ]);
+      set({ mlHealth, backendOnline });
 
       try {
         const mlVehicles = await fetchVehiclesFromMl();
@@ -363,7 +435,7 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
             });
           }
         } catch {
-          // Keep built-in DEFAULT_VEHICLE_CATALOG
+          // Embedded 28-vehicle catalog remains active
         }
       }
 
@@ -384,14 +456,14 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
           set({ dtcCatalog: dbDtcs });
         }
       } catch {
-        // Keep local dtc.json
+        // Embedded dtc.json remains active
       }
     },
 
     loadHistory: async () => {
       try {
         const rows = await fetchPublicHistoryFromDb();
-        const mapped: ScanHistoryItem[] = rows.map((row) => ({
+        const remote: ScanHistoryItem[] = rows.map((row) => ({
           id: row.id,
           vehicle: `${row.year} ${row.make} ${row.model}`,
           vin: row.vin,
@@ -405,9 +477,12 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
             affectedSystem: d.affected_system,
           })),
         }));
-        set({ history: mapped });
+        const localOnly = get().history.filter((h) => h.id.startsWith('local-'));
+        const merged = [...localOnly, ...remote].slice(0, 30);
+        set({ history: merged, backendOnline: true });
+        void persistHistoryLocally(merged);
       } catch {
-        // Keep existing local history if backend DB is unreachable
+        // Keep persisted AsyncStorage history when running standalone offline
       }
     },
 
@@ -419,6 +494,7 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
           model,
         },
       }));
+      void AsyncStorage.setItem(VEHICLE_STORAGE_KEY, JSON.stringify({ make: brand, model }));
       void get().loadCatalogs();
     },
 
@@ -515,24 +591,25 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
 
       const remaining = get().dtcs.filter((d) => d.code !== code);
       const nextScore = calculateHealthScore(remaining, get().sensors);
+      const nextHistory = get().history.map((h) =>
+        h.status === 'open' ? { ...h, status: 'resolved' as const } : h
+      );
+
       set({
         dtcs: remaining,
         healthScore: nextScore,
+        history: nextHistory,
       });
+      void persistHistoryLocally(nextHistory);
 
-      const latestOpen = get().history.find((h) => h.status === 'open');
-      if (latestOpen && !latestOpen.id.startsWith('local-')) {
+      const latestOpen = get().history.find((h) => h.status === 'resolved' && !h.id.startsWith('local-'));
+      if (latestOpen) {
         try {
           await resolveScanInDb(latestOpen.id);
         } catch {
           // Ignore backend sync error
         }
       }
-      set((state) => ({
-        history: state.history.map((h) =>
-          h.status === 'open' ? { ...h, status: 'resolved' } : h
-        ),
-      }));
     },
 
     clearAllDtcs: async () => {
@@ -541,26 +618,25 @@ export const useDiagnosticStore = create<DiagnosticStore>((set, get) => {
       }
       notifiedCodes.clear();
       const nextScore = calculateHealthScore([], get().sensors);
+      const openIds = get().history.filter((h) => h.status === 'open' && !h.id.startsWith('local-')).map((h) => h.id);
+      const nextHistory = get().history.map((h) =>
+        h.status === 'open' ? { ...h, status: 'resolved' as const } : h
+      );
+
       set({
         dtcs: [],
         healthScore: nextScore,
+        history: nextHistory,
       });
+      void persistHistoryLocally(nextHistory);
 
-      const openScans = get().history.filter((h) => h.status === 'open');
-      for (const scan of openScans) {
-        if (!scan.id.startsWith('local-')) {
-          try {
-            await resolveScanInDb(scan.id);
-          } catch {
-            // Ignore
-          }
+      for (const scanId of openIds) {
+        try {
+          await resolveScanInDb(scanId);
+        } catch {
+          // Ignore
         }
       }
-      set((state) => ({
-        history: state.history.map((h) =>
-          h.status === 'open' ? { ...h, status: 'resolved' } : h
-        ),
-      }));
     },
   };
 });
