@@ -10,7 +10,11 @@ const service = new DiagnosticService(repository);
 const controller = new DiagnosticController(service);
 
 router.get('/vehicles', controller.getVehicles);
+router.get('/dtc', controller.getAllDtcs);
 router.get('/dtc/:code', controller.getDtcByCode);
+router.post('/public-scans', controller.createPublicScan);
+router.get('/public-history', controller.getPublicHistory);
+router.patch('/scans/:scanId/resolve', controller.resolveScan);
 router.post('/scans', authenticateJwt, controller.createScan);
 router.get('/history/:vehicleId', authenticateJwt, controller.getHistory);
 

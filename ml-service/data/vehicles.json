@@ -1,0 +1,114 @@
+[
+  {
+    "brand": "TOYOTA",
+    "model": "CHR"
+  },
+  {
+    "brand": "TOYOTA",
+    "model": "Axio"
+  },
+  {
+    "brand": "TOYOTA",
+    "model": "Prius"
+  },
+  {
+    "brand": "TOYOTA",
+    "model": "Vitz"
+  },
+  {
+    "brand": "TOYOTA",
+    "model": "Aqua"
+  },
+  {
+    "brand": "TOYOTA",
+    "model": "Premio"
+  },
+  {
+    "brand": "TOYOTA",
+    "model": "Harrier"
+  },
+  {
+    "brand": "TOYOTA",
+    "model": "Raize"
+  },
+  {
+    "brand": "TOYOTA",
+    "model": "Passo"
+  },
+  {
+    "brand": "HONDA",
+    "model": "Vezel"
+  },
+  {
+    "brand": "HONDA",
+    "model": "Insight"
+  },
+  {
+    "brand": "HONDA",
+    "model": "Insight GP1"
+  },
+  {
+    "brand": "HONDA",
+    "model": "Insight GP2"
+  },
+  {
+    "brand": "HONDA",
+    "model": "Insight GP3"
+  },
+  {
+    "brand": "HONDA",
+    "model": "Insight GP4"
+  },
+  {
+    "brand": "HONDA",
+    "model": "Insight GP5"
+  },
+  {
+    "brand": "HONDA",
+    "model": "Civic"
+  },
+  {
+    "brand": "HONDA",
+    "model": "CR-V"
+  },
+  {
+    "brand": "SUZUKI",
+    "model": "Wagon R"
+  },
+  {
+    "brand": "SUZUKI",
+    "model": "Every"
+  },
+  {
+    "brand": "SUZUKI",
+    "model": "Swift"
+  },
+  {
+    "brand": "SUZUKI",
+    "model": "Celerio"
+  },
+  {
+    "brand": "SUZUKI",
+    "model": "Hustler"
+  },
+  {
+    "brand": "SUZUKI",
+    "model": "Spacia"
+  },
+  {
+    "brand": "NISSAN",
+    "model": "Bluebird"
+  },
+  {
+    "brand": "NISSAN",
+    "model": "X-Trail"
+  },
+  {
+    "brand": "MITSUBISHI",
+    "model": "Outlander"
+  },
+  {
+    "brand": "MICRO",
+    "model": "MG"
+  }
+]
