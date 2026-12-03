@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,8 +36,11 @@ export default function DashboardScreen() {
     lastPredictModel,
     lastError,
     mlHealth,
-    loadCatalogs,
-    loadHistory,
+    backendOnline,
+    apiUrl,
+    mlApiUrl,
+    initializeApp,
+    updateServerUrls,
     setVehicleModel,
     scanPairedBluetoothDevices,
     connectBluetoothDevice,
@@ -46,11 +50,18 @@ export default function DashboardScreen() {
 
   const [showDeviceModal, setShowDeviceModal] = useState(false);
   const [showVehicleModal, setShowVehicleModal] = useState(false);
+  const [showServerModal, setShowServerModal] = useState(false);
+  const [draftApiUrl, setDraftApiUrl] = useState(apiUrl);
+  const [draftMlUrl, setDraftMlUrl] = useState(mlApiUrl);
 
   useEffect(() => {
-    void loadCatalogs();
-    void loadHistory();
-  }, [loadCatalogs, loadHistory]);
+    void initializeApp();
+  }, [initializeApp]);
+
+  useEffect(() => {
+    setDraftApiUrl(apiUrl);
+    setDraftMlUrl(mlApiUrl);
+  }, [apiUrl, mlApiUrl]);
 
   const showMessage = (title: string, message: string) => {
     if (Platform.OS === 'web') {
@@ -64,7 +75,7 @@ export default function DashboardScreen() {
     if (Platform.OS !== 'android') {
       showMessage(
         'ELM327 Bluetooth',
-        'Bluetooth Classic (SPP) ELM327 connection works on Android devices (`npx expo run:android`).'
+        'Bluetooth Classic (SPP) ELM327 connection works on Android devices (`npx expo run:android` or EAS APK).'
       );
       return;
     }
@@ -92,6 +103,11 @@ export default function DashboardScreen() {
     } catch (err: any) {
       showMessage('Connection Failed', err?.message || 'Could not connect to ELM327.');
     }
+  };
+
+  const handleSaveServerUrls = async () => {
+    await updateServerUrls(draftApiUrl, draftMlUrl);
+    setShowServerModal(false);
   };
 
   const handleQuickScan = async () => {
@@ -176,12 +192,20 @@ export default function DashboardScreen() {
         <HealthScoreGauge score={healthScore} />
 
         <GlassCard style={styles.mlCard}>
-          <Text style={styles.mlHeading}>Diagnostic Engine Status</Text>
+          <View style={styles.rowBetween}>
+            <Text style={styles.mlHeading}>System & Server Status</Text>
+            <Pressable onPress={() => setShowServerModal(true)} style={styles.changeVehicleBtn}>
+              <Text style={styles.changeVehicleText}>Server URLs</Text>
+            </Pressable>
+          </View>
           <Text style={styles.mlDetail}>
-            ML API: {mlHealth ? (mlHealth.catalog_ready ? 'Catalog Online (28 vehicles / 728 rows)' : 'Catalog Missing') : 'Offline Fallback (dtc.json)'}
+            ML API: {mlHealth ? (mlHealth.catalog_ready ? 'Online (28 vehicles / 728 rows)' : 'Catalog Missing') : 'Standalone On-Device Mode (28 vehicles / 26 DTCs + Sensor Rules)'}
           </Text>
           <Text style={styles.mlDetail}>
-            Sensor Classifier: {mlHealth?.model_ready ? `Loaded (${mlHealth.model_version})` : 'Awaiting labelled OBD dataset — active via OBD-II DTC + threshold checks'}
+            Backend DB: {backendOnline ? 'Connected (PostgreSQL Sync Active)' : 'On-Device Storage (Local History Active)'}
+          </Text>
+          <Text style={styles.mlDetail}>
+            Sensor Classifier: {mlHealth?.model_ready ? `Remote RF (${mlHealth.model_version})` : 'On-Device OBD-II DTC + Sensor Threshold Engine'}
           </Text>
           {lastPredictModel && (
             <Text style={styles.mlDetail}>Last evaluation source: {lastPredictModel}</Text>
@@ -257,6 +281,46 @@ export default function DashboardScreen() {
             <Pressable onPress={() => setShowVehicleModal(false)} style={styles.modalCloseBtn}>
               <Text style={styles.modalCloseText}>Close</Text>
             </Pressable>
+          </GlassCard>
+        </View>
+      </Modal>
+
+      {/* Runtime Server URL Configuration Modal */}
+      <Modal visible={showServerModal} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <GlassCard style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Backend & ML Server URLs</Text>
+            <Text style={styles.modalItemSub}>
+              Optional for Android APKs: enter your PC LAN IP (e.g. http://192.168.1.5:4000/api) or cloud HTTPS URL. Works standalone offline if left unreachable.
+            </Text>
+            <Text style={styles.inputLabel}>Backend API URL</Text>
+            <TextInput
+              value={draftApiUrl}
+              onChangeText={setDraftApiUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="http://192.168.1.x:4000/api"
+              placeholderTextColor={Colors.secondaryText}
+              style={styles.urlInput}
+            />
+            <Text style={styles.inputLabel}>ML FastAPI URL</Text>
+            <TextInput
+              value={draftMlUrl}
+              onChangeText={setDraftMlUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="http://192.168.1.x:8000"
+              placeholderTextColor={Colors.secondaryText}
+              style={styles.urlInput}
+            />
+            <View style={styles.actionRow}>
+              <Pressable onPress={() => setShowServerModal(false)} style={[styles.modalCloseBtn, styles.flexBtn]}>
+                <Text style={styles.modalCloseText}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={() => void handleSaveServerUrls()} style={[styles.btButton, styles.flexBtn]}>
+                <Text style={styles.btButtonText}>Save & Test</Text>
+              </Pressable>
+            </View>
           </GlassCard>
         </View>
       </Modal>
@@ -337,7 +401,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 20,
   },
-  modalCard: { maxHeight: '75%', gap: 12 },
+  modalCard: { maxHeight: '80%', gap: 10 },
   modalTitle: { color: Colors.primaryText, fontSize: 17, fontWeight: '700' },
   modalList: { maxHeight: 340 },
   modalItem: {
@@ -354,9 +418,22 @@ const styles = StyleSheet.create({
   modalItemSub: { color: Colors.secondaryText, fontSize: 12, marginTop: 2 },
   modalCloseBtn: {
     alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingVertical: 11,
+    borderRadius: 12,
     backgroundColor: Colors.secondarySurface,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
   },
   modalCloseText: { color: Colors.primaryAccent, fontWeight: '700' },
+  inputLabel: { color: Colors.primaryText, fontSize: 12, fontWeight: '600', marginTop: 4 },
+  urlInput: {
+    backgroundColor: Colors.secondarySurface,
+    borderColor: Colors.cardBorder,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    color: Colors.primaryText,
+    fontSize: 13,
+  },
 });
